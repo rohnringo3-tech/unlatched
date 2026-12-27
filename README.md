@@ -1,12 +1,16 @@
 # unlatched
 
+[![CI](https://github.com/rohnringo3-tech/unlatched/actions/workflows/ci.yml/badge.svg)](https://github.com/rohnringo3-tech/unlatched/actions/workflows/ci.yml)
+
 Find what your AI-built app left unlatched: leaked API keys, open databases and exposed files.
 
 One command. Read-only. Zero dependencies.
 
 ```bash
-npx unlatched https://your-app.com
+npx github:rohnringo3-tech/unlatched https://your-app.com
 ```
+
+This runs the tool straight from this repository. The examples below use the short form `npx unlatched`, which works once the package is on npm.
 
 ![Terminal output of unlatched finding an open Supabase table and a leaked OpenAI key](docs/demo.svg)
 
@@ -113,7 +117,13 @@ jobs:
           sarif_file: unlatched.sarif
 ```
 
-This repository is also a GitHub Action (`action.yml`) that runs the same scan and writes the job summary for you.
+This repository is also a GitHub Action that runs the same scan and writes the job summary for you:
+
+```yaml
+      - uses: rohnringo3-tech/unlatched@main
+        with:
+          target: ./dist
+```
 
 ### Accepting a finding
 

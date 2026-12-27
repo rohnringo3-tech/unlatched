@@ -39,5 +39,13 @@
     "cli"
   ],
   "author": "Rohn Ringo",
-  "license": "MIT"
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rohnringo3-tech/unlatched.git"
+  },
+  "homepage": "https://github.com/rohnringo3-tech/unlatched#readme",
+  "bugs": {
+    "url": "https://github.com/rohnringo3-tech/unlatched/issues"
+  }
 }

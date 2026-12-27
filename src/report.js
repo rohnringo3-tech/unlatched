@@ -184,7 +184,7 @@ export function formatSarif(result, { version = '' } = {}) {
       version: '2.1.0',
       runs: [
         {
-          tool: { driver: { name: 'unlatched', version, informationUri: 'https://www.npmjs.com/package/unlatched', rules: [...rules.values()] } },
+          tool: { driver: { name: 'unlatched', version, informationUri: 'https://github.com/rohnringo3-tech/unlatched', rules: [...rules.values()] } },
           results,
         },
       ],
