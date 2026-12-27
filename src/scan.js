@@ -12,7 +12,7 @@ import { extractConfig } from './config.js';
 import { crawlRemote, loadLocal } from './crawl.js';
 import { createFetcher } from './fetcher.js';
 import { grade } from './grade.js';
-import { ScanError, severityRank, stripControl } from './util.js';
+import { listNames, plural, ScanError, severityRank, stripControl } from './util.js';
 
 export const CHECKS = ['secrets', 'supabase', 'firebase', 'files', 'sourcemaps', 'headers'];
 
@@ -49,6 +49,7 @@ function enabledChecks({ only, skip } = {}) {
  * @param {boolean} [options.verify] test found Google API keys against the Gemini API
  * @param {string[]} [options.only] run only these checks
  * @param {string[]} [options.skip] leave these checks out
+ * @param {string[]} [options.ignore] finding ids to leave out of the result; a trailing * matches a prefix
  * @param {number} [options.maxRequests]
  * @param {number} [options.timeoutMs]
  * @param {typeof fetch} [options.fetchImpl]
@@ -119,9 +120,19 @@ export async function scan(target, options = {}) {
     resolved.url = crawl.base;
   }
 
-  findings.sort((a, b) => severityRank(a.severity) - severityRank(b.severity) || a.check.localeCompare(b.check));
+  // Findings the owner has looked at and accepted. They are counted, never silently dropped.
+  const patterns = options.ignore ?? [];
+  const isIgnored = ({ id }) =>
+    patterns.some((pattern) => (pattern.endsWith('*') ? id.startsWith(pattern.slice(0, -1)) : id === pattern));
+  const hidden = findings.filter(isIgnored);
+  const kept = findings.filter((finding) => !isIgnored(finding));
+  if (hidden.length) {
+    notes.push(`${plural(hidden.length, 'finding')} left out by --ignore: ${listNames(new Set(hidden.map((finding) => finding.id)), 8)}.`);
+  }
+
+  kept.sort((a, b) => severityRank(a.severity) - severityRank(b.severity) || a.check.localeCompare(b.check));
   const counts = { critical: 0, high: 0, medium: 0, low: 0 };
-  for (const finding of findings) counts[finding.severity] += 1;
+  for (const finding of kept) counts[finding.severity] += 1;
 
   return {
     target: resolved.mode === 'local' ? resolved.path : resolved.url,
@@ -129,7 +140,8 @@ export async function scan(target, options = {}) {
     checks: [...enabled],
     ...grade(counts),
     counts,
-    findings: findings.map(clean),
+    findings: kept.map(clean),
+    ignored: hidden.length,
     notes: notes.map((note) => stripControl(note)),
     stats: { ...stats, durationMs: Date.now() - started },
   };

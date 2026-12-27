@@ -1,0 +1,41 @@
+name: unlatched security scan
+description: Find leaked API keys, open databases and exposed files in a build folder or on a live site. Read-only.
+author: Rohn Ringo
+branding:
+  icon: unlock
+  color: red
+
+inputs:
+  target:
+    description: Build folder (for example ./dist) or website address to scan.
+    required: true
+  fail-on:
+    description: Fail the job at this severity or worse (critical, high, medium, low or none).
+    default: high
+  ignore:
+    description: Finding ids you have accepted, comma separated. A trailing * matches a prefix.
+    default: ''
+  sarif-file:
+    description: Where to write the SARIF report, for upload to GitHub code scanning.
+    default: unlatched.sarif
+
+outputs:
+  sarif-file:
+    description: Path of the SARIF report.
+    value: ${{ inputs.sarif-file }}
+
+runs:
+  using: composite
+  steps:
+    - name: Scan
+      shell: bash
+      # Inputs travel through the environment, never through the script text.
+      env:
+        UNLATCHED_TARGET: ${{ inputs.target }}
+        UNLATCHED_FAIL_ON: ${{ inputs.fail-on }}
+        UNLATCHED_IGNORE: ${{ inputs.ignore }}
+        UNLATCHED_SARIF: ${{ inputs.sarif-file }}
+      run: |
+        set -- "$UNLATCHED_TARGET" --fail-on "$UNLATCHED_FAIL_ON" --save "sarif=$UNLATCHED_SARIF" --save "markdown=$GITHUB_STEP_SUMMARY"
+        if [ -n "$UNLATCHED_IGNORE" ]; then set -- "$@" --ignore "$UNLATCHED_IGNORE"; fi
+        node "$GITHUB_ACTION_PATH/bin/unlatched.js" "$@"

@@ -1,9 +1,10 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { delimiter, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { run, VERSION } from '../src/cli.js';
@@ -82,6 +83,84 @@ test('--format markdown gives a report that can be pasted into an issue', async 
   const { out } = await cli(['https://leaky.test', '--format', 'markdown'], leakySite());
   assert.match(out, /^# unlatched report: grade F/);
   assert.match(out, /^## 1\. \[critical\]/m);
+});
+
+test('the text report shows each finding id, so it can be passed to --ignore', async () => {
+  const { out } = await cli(['https://leaky.test', '--quiet'], leakySite());
+  assert.match(out, /^ {2}Id {7}supabase-table-exposed$/m);
+  const ignored = await cli(['https://leaky.test', '--only', 'headers', '--ignore', 'weak-session-cookie,missing-security-headers', '--fail-on', 'low', '--quiet'], leakySite());
+  assert.equal(ignored.code, 0);
+  assert.match(ignored.out, /2 findings left out by --ignore/);
+});
+
+test('--format sarif gives a SARIF 2.1.0 log', async () => {
+  const { code, out, err } = await cli(['https://leaky.test', '--format', 'sarif'], leakySite());
+  assert.equal(code, 1);
+  assert.equal(err, '');
+  const log = JSON.parse(out);
+  assert.equal(log.version, '2.1.0');
+  const [run] = log.runs;
+  assert.equal(run.tool.driver.name, 'unlatched');
+  assert.equal(run.results.length, 13);
+  const ruleIds = run.tool.driver.rules.map((rule) => rule.id);
+  assert.equal(new Set(ruleIds).size, ruleIds.length, 'each rule is listed once');
+  assert.ok(ruleIds.includes('exposed-file'), 'file paths are not part of the rule id');
+  for (const result of run.results) {
+    assert.ok(ruleIds.includes(result.ruleId));
+    assert.ok(['error', 'warning', 'note'].includes(result.level));
+    assert.ok(result.locations[0].physicalLocation.artifactLocation.uri);
+  }
+  const key = run.results.find((result) => result.ruleId === 'openai-key');
+  assert.equal(key.level, 'error');
+  assert.match(key.locations[0].physicalLocation.artifactLocation.uri, /index-abc\.js$/);
+  assert.ok(key.locations[0].physicalLocation.region.startLine >= 1);
+});
+
+test('--save writes extra report files next to the normal output', async () => {
+  const sarif = join(folder, 'out.sarif');
+  const markdown = join(folder, 'report with space.md');
+  const { code, out } = await cli(['https://leaky.test', '--quiet', '--save', `sarif=${sarif}`, '--save', `markdown=${markdown}`], leakySite());
+  assert.equal(code, 1);
+  assert.match(out, /^unlatched /, 'the normal report is still printed');
+  assert.equal(JSON.parse(await readFile(sarif, 'utf8')).version, '2.1.0');
+  assert.match(await readFile(markdown, 'utf8'), /^# unlatched report: grade F/);
+  await rm(sarif);
+  await rm(markdown);
+
+  assert.equal((await cli(['x.test', '--save', 'pdf=out.pdf'], cleanSite())).code, 2);
+  assert.equal((await cli(['x.test', '--save', 'sarif'], cleanSite())).code, 2);
+  const unwritable = await cli(['https://clean.test', '--quiet', '--save', `json=${join(folder, 'no-such-dir', 'x.json')}`], cleanSite());
+  assert.equal(unwritable.code, 2);
+  assert.match(unwritable.err, /^unlatched: Could not write /);
+});
+
+test('the GitHub Action script scans, writes SARIF and a job summary, and fails the job', (t) => {
+  if (spawnSync('bash', ['--version']).status !== 0) return t.skip('bash is not available');
+  const root = fileURLToPath(new URL('..', import.meta.url));
+  const yaml = readFileSync(join(root, 'action.yml'), 'utf8');
+  const script = yaml.slice(yaml.indexOf('run: |') + 6).split('\n').map((line) => line.replace(/^ {8}/, '')).join('\n');
+  assert.ok(!script.includes('${{'), 'no workflow expression is pasted into the script');
+  const env = {
+    ...process.env,
+    GITHUB_ACTION_PATH: root.replaceAll('\\', '/'),
+    GITHUB_STEP_SUMMARY: join(folder, 'summary.md').replaceAll('\\', '/'),
+    UNLATCHED_TARGET: folder.replaceAll('\\', '/'),
+    UNLATCHED_FAIL_ON: 'high',
+    UNLATCHED_IGNORE: 'stray-file:assets/*',
+    UNLATCHED_SARIF: join(folder, 'action.sarif').replaceAll('\\', '/'),
+  };
+  // The script calls `node` from PATH. Put a small launcher for the Node that runs this test first,
+  // so both are the same version.
+  const shim = join(folder, 'shim');
+  mkdirSync(shim, { recursive: true });
+  writeFileSync(join(shim, 'node'), `#!/bin/sh\nexec "${process.execPath.replaceAll('\\', '/')}" "$@"\n`, { mode: 0o755 });
+  const pathKey = Object.keys(env).find((key) => key.toLowerCase() === 'path') ?? 'PATH';
+  env[pathKey] = `${shim}${delimiter}${env[pathKey] ?? ''}`;
+  const result = spawnSync('bash', ['-c', script], { env, encoding: 'utf8' });
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /^# unlatched report: grade F/);
+  const sarifLog = JSON.parse(readFileSync(env.UNLATCHED_SARIF, 'utf8'));
+  assert.deepEqual(sarifLog.runs[0].results.map((entry) => entry.ruleId).sort(), ['openai-key', 'stray-file']);
 });
 
 test('--fail-on moves the line for exit code 1', async () => {

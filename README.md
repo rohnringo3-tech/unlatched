@@ -8,39 +8,9 @@ One command. Read-only. Zero dependencies.
 npx unlatched https://your-app.com
 ```
 
-```text
-unlatched 0.1.0  read-only scan
+![Terminal output of unlatched finding an open Supabase table and a leaked OpenAI key](docs/demo.svg)
 
-Target   https://your-app.com
-Scanned  2 pages, 4 scripts, 412.6 KB in 3.1s (35 requests)
-
-CRITICAL  Supabase table "profiles" is readable by anyone
-  Where    https://abcdefghijklmnopqrst.supabase.co/rest/v1/profiles
-  Found    1,204 rows readable without signing in. Columns: id, email, phone, plan. Personal
-           or secret data: email, phone.
-  Why      The public key is in your page and no Row Level Security rule stops reads. Anyone
-           can download every row.
-  Fix      Turn on Row Level Security for this table and add a policy for who may read it.
-           Then run unlatched again.
-
-             alter table public."profiles" enable row level security;
-
-             -- Example: signed-in users can read only their own rows.
-             create policy "read own rows" on public."profiles"
-               for select to authenticated
-               using ((select auth.uid()) = user_id);
-
-CRITICAL  OpenAI API key is in public code
-  Where    https://your-app.com/assets/index-abc.js:4:36
-  Found    sk-proj-...5qKE (56 chars)
-  Why      Anyone can copy this key from your site and spend your credits with it.
-  Fix      Treat this key as stolen: revoke it and create a new one in the provider
-           dashboard. Then call the provider from server code only (an API route, server
-           action or edge function) and read the key from a server environment variable.
-
-Result   Grade F   2 critical, 0 high, 0 medium, 0 low
-Next     Run again with --format prompt and paste the output into your AI coding tool.
-```
+The picture is real output, from a scan of a small simulated site with made-up keys (`node scripts/render-demo.js`).
 
 ## Why this exists
 
@@ -118,12 +88,15 @@ The `skills/unlatched` folder is a skill for Claude Code and other agents that r
 
 ## Use it in CI
 
-`unlatched` exits with code 1 when it finds a high or critical problem, so it can stop a bad deploy.
+`unlatched` exits with code 1 when it finds a high or critical problem, so it can stop a bad deploy. It can also write a SARIF file, which GitHub shows under Security, Code scanning.
 
 ```yaml
 # .github/workflows/security.yml
 name: Security scan
 on: [push]
+permissions:
+  contents: read
+  security-events: write
 jobs:
   unlatched:
     runs-on: ubuntu-latest
@@ -133,20 +106,39 @@ jobs:
         with:
           node-version: 22
       - run: npm ci && npm run build
-      - run: npx unlatched ./dist
+      - run: npx unlatched ./dist --save sarif=unlatched.sarif --save markdown=$GITHUB_STEP_SUMMARY
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: unlatched.sarif
 ```
+
+This repository is also a GitHub Action (`action.yml`) that runs the same scan and writes the job summary for you.
+
+### Accepting a finding
+
+Every finding has an Id. If you have looked at one and decided it is fine, for example a table that is meant to be public, leave it out by Id:
+
+```bash
+npx unlatched https://your-app.com --ignore supabase-table-public,missing-security-headers
+```
+
+Ignored findings are counted in a note at the end of the report, so they cannot disappear quietly. A trailing `*` matches a prefix, as in `exposed-file:*`.
 
 ## Options
 
 ```text
---format <text|json|markdown|prompt>   output format (default: text)
+--format <text|json|markdown|prompt|sarif>
+                                       output format (default: text)
 --json                                 same as --format json
+--save <format>=<file>                 also write the report to a file; can be repeated
 --fail-on <critical|high|medium|low|none>
                                        exit with code 1 at this severity or worse (default: high)
 --deep                                 read more pages and scripts (slower, more requests)
 --verify                               test found Google API keys against the Gemini API
 --only <checks>                        run only these checks, comma separated
 --skip <checks>                        leave these checks out, comma separated
+--ignore <ids>                         leave out findings you have accepted, by Id
 --max-requests <n>                     request budget (default: 160, or 500 with --deep)
 --timeout <ms>                         per-request time limit (default: 12000)
 --quiet                                no progress messages
@@ -172,7 +164,7 @@ console.log(result.grade, result.findings);
 4. It asks your site for a short list of files that should never be public. Many sites answer every unknown path with their home page, so it checks what comes back and ignores look-alikes.
 5. It checks the response headers of your main page.
 
-The whole tool is about 1,900 lines of plain JavaScript with no dependencies. You can read all of it in one sitting, which is the point of a security tool you run on your own site.
+The whole tool is about 2,000 lines of plain JavaScript with no dependencies. You can read all of it in one sitting, which is the point of a security tool you run on your own site.
 
 ## Limits
 
@@ -196,7 +188,7 @@ Bug reports, false alarms and missed keys are all useful. Please include the com
 npm test
 ```
 
-Tests use made-up keys that are generated at run time, so the repository never contains anything that looks like a real secret. New rules need a matching fake in `test/helpers.js`.
+Tests use made-up keys that are generated at run time, so the repository never contains anything that looks like a real secret. New rules need a matching fake in `test/helpers.js`. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

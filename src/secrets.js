@@ -5,7 +5,7 @@
 
 import { decodeJwt, JWT_PATTERN } from './jwt.js';
 import { redact, redactConnectionString } from './redact.js';
-import { entropy } from './util.js';
+import { entropy, safeName } from './util.js';
 
 const ROTATE = 'Treat this key as stolen: revoke it and create a new one in the provider dashboard.';
 const MOVE =
@@ -212,7 +212,8 @@ export function detectSecrets(text) {
     add(
       {
         id: 'generic-secret',
-        name: `Possible hardcoded secret (${name})`,
+        // The name comes from the scanned code and ends up in a report title: keep it short.
+        name: `Possible hardcoded secret (${safeName(name.length > 40 ? `${name.slice(0, 37)}...` : name)})`,
         severity: 'medium',
         why: 'The name says this is a secret and the value looks like a real key. Everything in browser code is public.',
         fix: `Check what this value unlocks. If it is a real secret: ${ROTATE.toLowerCase()} ${MOVE}`,

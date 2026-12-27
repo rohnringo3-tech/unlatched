@@ -1,6 +1,6 @@
 // Command line entry: reads the arguments, runs the scan, prints the report, sets the exit code.
 
-import { readFileSync } from 'node:fs';
+import { readFileSync, writeFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
 import { FORMATS } from './report.js';
@@ -23,14 +23,18 @@ Examples
   npx unlatched myapp.com --json           machine-readable output
 
 Options
-  --format <text|json|markdown|prompt>   output format (default: text)
+  --format <text|json|markdown|prompt|sarif>
+                                         output format (default: text)
   --json                                 same as --format json
+  --save <format>=<file>                 also write the report to a file; can be repeated
   --fail-on <critical|high|medium|low|none>
                                          exit with code 1 at this severity or worse (default: high)
   --deep                                 read more pages and scripts (slower, more requests)
   --verify                               test found Google API keys against the Gemini API
   --only <checks>                        run only these checks, comma separated
   --skip <checks>                        leave these checks out, comma separated
+  --ignore <ids>                         leave out findings you have accepted, by Id, comma
+                                         separated; a trailing * matches a prefix
   --max-requests <n>                     request budget (default: 160, or 500 with --deep)
   --timeout <ms>                         per-request time limit (default: 12000)
   --quiet                                no progress messages
@@ -51,6 +55,8 @@ const OPTIONS = {
   verify: { type: 'boolean' },
   only: { type: 'string' },
   skip: { type: 'string' },
+  ignore: { type: 'string' },
+  save: { type: 'string', multiple: true },
   'max-requests': { type: 'string' },
   timeout: { type: 'string' },
   quiet: { type: 'boolean' },
@@ -106,12 +112,19 @@ export async function run(argv, io = {}) {
       throw new ScanError(`Unknown severity "${failOn}". Choose from: ${SEVERITIES.join(', ')}, none.`);
     }
 
+    const saves = (values.save ?? []).map((entry) => {
+      const [, saveFormat, file] = /^([a-z]+)=(.+)$/.exec(entry) ?? [];
+      if (!FORMATS[saveFormat]) throw new ScanError(`--save needs <format>=<file>, with a format from: ${Object.keys(FORMATS).join(', ')}.`);
+      return { format: saveFormat, file };
+    });
+
     const showProgress = format === 'text' && !values.quiet;
     const result = await scan(positionals[0], {
       deep: values.deep,
       verify: values.verify,
       only: list(values.only),
       skip: list(values.skip),
+      ignore: list(values.ignore),
       maxRequests: positiveInteger(values['max-requests'], 'max-requests'),
       timeoutMs: positiveInteger(values.timeout, 'timeout'),
       fetchImpl: io.fetchImpl,
@@ -121,6 +134,13 @@ export async function run(argv, io = {}) {
 
     const color = !values['no-color'] && !env.NO_COLOR && Boolean(stdout.isTTY);
     stdout.write(`${FORMATS[format](result, { color, version: VERSION })}\n`);
+    for (const save of saves) {
+      try {
+        writeFileSync(save.file, `${FORMATS[save.format](result, { color: false, version: VERSION })}\n`);
+      } catch (error) {
+        throw new ScanError(`Could not write ${save.file} (${error.code ?? error.message}).`);
+      }
+    }
 
     if (failOn === 'none') return 0;
     return result.findings.some((finding) => severityRank(finding.severity) <= severityRank(failOn)) ? 1 : 0;

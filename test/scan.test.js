@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { scan } from '../src/scan.js';
-import { formatJson, formatMarkdown, formatPrompt, formatText } from '../src/report.js';
+import { formatJson, formatMarkdown, formatPrompt, formatSarif, formatText } from '../src/report.js';
 import { cleanSite, leakySite, PRIVATE_VALUES, RTDB, secrets, SUPABASE } from './sites.js';
 
 const ids = (result) => result.findings.map((finding) => finding.id).sort();
@@ -56,7 +56,7 @@ test('findings are ordered most severe first and carry what a person needs to ac
 test('no report format ever shows a secret or a row value', async () => {
   const result = await scan('https://leaky.test', { fetchImpl: leakySite() });
   const forbidden = [...Object.values(secrets), ...Object.values(PRIVATE_VALUES)];
-  for (const format of [formatText, formatJson, formatMarkdown, formatPrompt]) {
+  for (const format of [formatText, formatJson, formatMarkdown, formatPrompt, formatSarif]) {
     const output = format(result, { version: 'test' });
     for (const value of forbidden) assert.ok(!output.includes(value), `${format.name} printed a private value`);
   }
@@ -91,6 +91,22 @@ test('--only and --skip choose the checks', async () => {
   const skipped = await scan('https://leaky.test', { fetchImpl: leakySite(), skip: ['supabase', 'firebase', 'files'] });
   assert.ok(!skipped.findings.some((finding) => ['supabase', 'firebase', 'files'].includes(finding.check)));
   await assert.rejects(scan('https://leaky.test', { fetchImpl: leakySite(), only: ['nope'] }), /Unknown check/);
+});
+
+test('--ignore leaves out accepted findings, says so, and regrades', async () => {
+  const result = await scan('https://leaky.test', {
+    fetchImpl: leakySite(),
+    only: ['headers', 'files'],
+    ignore: ['missing-security-headers', 'exposed-file:*', 'no-such-id'],
+  });
+  assert.deepEqual(ids(result), ['weak-session-cookie']);
+  assert.equal(result.ignored, 3);
+  assert.equal(result.grade, 'A');
+  assert.deepEqual(result.counts, { critical: 0, high: 0, medium: 1, low: 0 });
+  assert.ok(result.notes.some((note) => /3 findings left out by --ignore: .*exposed-file:\/\.env/.test(note)));
+
+  const untouched = await scan('https://leaky.test', { fetchImpl: leakySite(), only: ['headers'], ignore: ['missing'] });
+  assert.equal(untouched.ignored, 0, 'an id must match in full unless the pattern ends with *');
 });
 
 test('a small request budget degrades with a note instead of failing', async () => {
