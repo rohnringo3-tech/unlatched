@@ -1,7 +1,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -189,6 +189,46 @@ test('--save will not write through a link', async (t) => {
   assert.equal(readFileSync(real, 'utf8'), 'keep me');
   await rm(link);
   await rm(real);
+});
+
+test('--save will not follow a folder link out of the current folder', async (t) => {
+  const outside = await mkdtemp(join(tmpdir(), 'unlatched-outside-'));
+  const link = join(folder, 'reports');
+  try {
+    symlinkSync(outside, link, 'junction');
+  } catch (error) {
+    await rm(outside, { recursive: true, force: true });
+    return t.skip(`cannot create a link here (${error.code})`);
+  }
+  const home = process.cwd();
+  process.chdir(folder);
+  try {
+    const refused = await cli(['https://clean.test', '--quiet', '--save', 'json=reports/out.json'], cleanSite());
+    assert.equal(refused.code, 2);
+    assert.match(refused.err, /its folder is a link that leads outside the current folder/);
+    assert.deepEqual(readdirSync(outside), [], 'nothing was written through the link');
+
+    // The same path typed in full is refused too.
+    const typed = await cli(['https://clean.test', '--quiet', '--save', `json=${join(link, 'out.json')}`], cleanSite());
+    assert.equal(typed.code, 2);
+    assert.deepEqual(readdirSync(outside), []);
+
+    // A folder outside the current one, named directly, is the user's own choice.
+    const direct = await cli(['https://clean.test', '--quiet', '--save', `json=${join(outside, 'out.json')}`], cleanSite());
+    assert.equal(direct.code, 0, direct.err);
+    assert.deepEqual(readdirSync(outside), ['out.json']);
+
+    // A plain folder below the current one still works.
+    mkdirSync('plain');
+    const plain = await cli(['https://clean.test', '--quiet', '--save', 'json=plain/out.json'], cleanSite());
+    assert.equal(plain.code, 0, plain.err);
+    assert.equal(JSON.parse(readFileSync('plain/out.json', 'utf8')).grade, 'A');
+  } finally {
+    process.chdir(home);
+    await rm(link, { recursive: true, force: true });
+    await rm(join(folder, 'plain'), { recursive: true, force: true });
+    await rm(outside, { recursive: true, force: true });
+  }
 });
 
 test('--fail-on moves the line for exit code 1', async () => {

@@ -169,6 +169,11 @@ test('Markdown reports escape text that came from the scan', () => {
 test('text from a scan cannot form a CI workflow command', async () => {
   assert.equal(stripControl('::error::x'), ': :error: :x');
   assert.equal(stripControl(':::'), ': : :');
+  assert.equal(stripControl('##[error]x'), '# #[error]x');
+  assert.equal(stripControl('##VSO[task.setvariable variable=x]y'), '# #VSO[task.setvariable variable=x]y');
+  assert.equal(stripControl('###[group]x'), '## #[group]x');
+  assert.equal(stripControl('## A heading'), '## A heading');
+  assert.ok(!/##\[|##vso\[/i.test(safeName('##vso[task.x]')));
   assert.ok(!safeName('::set-output name=x::y').includes('::'));
   assert.equal(safeName('auth:users'), 'auth:users');
 });
@@ -177,16 +182,16 @@ test('a file name with escape codes or a workflow command is defused in the find
   const root = mkdtempSync(join(tmpdir(), 'unlatched-hostile-'));
   try {
     try {
-      mkdirSync(join(root, '\u001b[31m::error::x'));
+      mkdirSync(join(root, '\u001b[31m::error::x##[error]y'));
     } catch (error) {
       return t.skip(`this file system does not allow such a name (${error.code})`);
     }
-    writeFileSync(join(root, '\u001b[31m::error::x', '.env'), 'API_TOKEN=abc\n');
+    writeFileSync(join(root, '\u001b[31m::error::x##[error]y', '.env'), 'API_TOKEN=abc\n');
     const result = await scan(root, { only: ['files'] });
     for (const format of [formatText, formatJson, formatMarkdown, formatPrompt, formatSarif]) {
       const output = format(result, { color: false });
       assert.ok(!output.includes('\u001b'), `${format.name} lets an escape code through`);
-      assert.ok(!output.includes('::error::'), `${format.name} lets a workflow command through`);
+      assert.ok(!output.includes('::error::') && !output.includes('##[error]'), `${format.name} lets a workflow command through`);
     }
   } finally {
     rmSync(root, { recursive: true, force: true });

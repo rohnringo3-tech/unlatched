@@ -64,7 +64,8 @@ export function listSome(items, max = 6) {
 export function stripControl(text, keepNewlines = false) {
   const pattern = keepNewlines ? /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g : /[\u0000-\u001f\u007f-\u009f]/g;
   // CI systems read "::command::" in a log as an instruction to the runner. Break the pair.
-  return String(text).replace(pattern, ' ').replace(/:(?=:)/g, ': ');
+  // Azure Pipelines and older runners use "##[command]" and "##vso[command]". Break those too.
+  return String(text).replace(pattern, ' ').replace(/:(?=:)/g, ': ').replace(/#(?=#(?:\[|vso\[))/gi, '# ');
 }
 
 /**

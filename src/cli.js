@@ -1,6 +1,7 @@
 // Command line entry: reads the arguments, runs the scan, prints the report, sets the exit code.
 
-import { closeSync, constants, lstatSync, openSync, readFileSync, writeSync } from 'node:fs';
+import { closeSync, constants, lstatSync, openSync, readFileSync, realpathSync, writeSync } from 'node:fs';
+import { basename, dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { FORMATS } from './report.js';
@@ -84,14 +85,33 @@ function positiveInteger(value, name) {
  * repository, and a planted link at the report path must not redirect the write elsewhere.
  */
 function writeReport(file, text) {
+  const inside = (base, path) => {
+    const hop = relative(base, path);
+    return !hop.startsWith('..') && !isAbsolute(hop);
+  };
+  const wanted = resolve(file);
+  const home = realpathSync('.');
+  // Walk down to the report's folder. Once the path is inside the current folder it must stay
+  // there: a folder link that leads back out is refused, however the path was typed.
+  let folder = parse(wanted).root;
+  let wasInside = inside(home, folder);
+  for (const part of dirname(wanted).slice(folder.length).split(sep).filter(Boolean)) {
+    folder = realpathSync(join(folder, part));
+    const isInside = inside(home, folder);
+    if (wasInside && !isInside) {
+      throw new ScanError(`Will not write ${file}: its folder is a link that leads outside the current folder.`);
+    }
+    wasInside = isInside;
+  }
+  const target = join(folder, basename(wanted));
   let isLink = false;
   try {
-    isLink = lstatSync(file).isSymbolicLink();
+    isLink = lstatSync(target).isSymbolicLink();
   } catch {
     // Not there yet: nothing to follow.
   }
   if (isLink) throw new ScanError(`Will not write ${file}: it is a link to another file.`);
-  const handle = openSync(file, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0), 0o644);
+  const handle = openSync(target, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0), 0o644);
   try {
     writeSync(handle, text);
   } finally {
