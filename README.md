@@ -120,7 +120,7 @@ jobs:
 This repository is also a GitHub Action that runs the same scan and writes the job summary for you:
 
 ```yaml
-      - uses: rohnringo3-tech/unlatched@main
+      - uses: rohnringo3-tech/unlatched@v0.1.0
         with:
           target: ./dist
 ```

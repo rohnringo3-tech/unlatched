@@ -8,6 +8,11 @@ on:
 permissions:
   contents: read
 
+# A newer push replaces an older run that is still waiting.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   test:
     name: Node ${{ matrix.node }} on ${{ matrix.os }}
@@ -15,8 +20,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         node: [20, 22, 24]
+        include:
+          - os: macos-latest
+            node: 22
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -32,3 +40,32 @@ jobs:
           trap 'kill "$server" 2>/dev/null || true' EXIT
           sleep 2
           node bin/unlatched.js localhost:4173 --fail-on none
+
+  action:
+    name: GitHub Action on a leaky folder
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - run: node scripts/make-leaky-folder.js ./leaky-build
+      - name: Run the action (it must fail the step)
+        id: scan
+        continue-on-error: true
+        uses: ./
+        with:
+          target: ./leaky-build
+      - name: Check the outcome and the report
+        env:
+          OUTCOME: ${{ steps.scan.outcome }}
+          SARIF: ${{ steps.scan.outputs.sarif-file }}
+        run: |
+          test "$OUTCOME" = "failure"
+          node -e "const log = JSON.parse(require('node:fs').readFileSync(process.env.SARIF, 'utf8')); const ids = log.runs[0].results.map((r) => r.ruleId); console.log(ids); if (!ids.includes('openai-key')) process.exit(1);"
+      - name: The same folder passes when the finding is accepted
+        uses: ./
+        with:
+          target: ./leaky-build
+          ignore: openai-key
+          sarif-file: accepted.sarif
