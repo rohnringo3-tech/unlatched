@@ -63,7 +63,8 @@ export function listSome(items, max = 6) {
  */
 export function stripControl(text, keepNewlines = false) {
   const pattern = keepNewlines ? /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g : /[\u0000-\u001f\u007f-\u009f]/g;
-  return String(text).replace(pattern, ' ');
+  // CI systems read "::command::" in a log as an instruction to the runner. Break the pair.
+  return String(text).replace(pattern, ' ').replace(/:(?=:)/g, ': ');
 }
 
 /**
@@ -72,7 +73,7 @@ export function stripControl(text, keepNewlines = false) {
  * small identifier alphabet becomes "?", and long names are cut.
  */
 export function safeName(value) {
-  const name = String(value).replace(/[^A-Za-z0-9_.\-\/@:]/g, '?');
+  const name = String(value).replace(/[^A-Za-z0-9_.\-\/@:]/g, '?').replace(/:(?=:)/g, ':?');
   return name.length > 64 ? `${name.slice(0, 61)}...` : name;
 }
 

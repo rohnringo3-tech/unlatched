@@ -85,14 +85,21 @@ export function formatJson(result, { version = '' } = {}) {
 }
 
 function fence(snippet) {
-  return ['```', snippet, '```'].join('\n');
+  // Longer than any run of backticks inside, so the snippet cannot close the block early.
+  const longest = Math.max(2, ...(snippet.match(/`+/g) ?? []).map((run) => run.length));
+  const marks = '`'.repeat(longest + 1);
+  return [marks, snippet, marks].join('\n');
 }
+
+/** Report text can hold names from the scanned site or folder. Keep them from turning into Markdown. */
+const escapeMarkdown = (text) => String(text).replace(/[\\`*_[\]<>|#!~&]/g, (char) => (char === '&' ? '&amp;' : char === '<' ? '&lt;' : `\\${char}`));
+const codeSpan = (text) => `\`${String(text).replaceAll('`', "'")}\``;
 
 export function formatMarkdown(result, { version = '' } = {}) {
   const out = [
     `# unlatched report: grade ${result.grade}`,
     '',
-    `- Target: ${result.target}`,
+    `- Target: ${codeSpan(result.target)}`,
     `- Result: ${summaryLine(result.counts)}`,
     `- Scanned: ${scannedLine(result)}`,
     `- Tool: unlatched ${version}`,
@@ -101,18 +108,18 @@ export function formatMarkdown(result, { version = '' } = {}) {
   if (!result.findings.length) out.push('No problems found by these checks. That is a good sign, not a guarantee.', '');
   for (const [index, finding] of result.findings.entries()) {
     out.push(
-      `## ${index + 1}. [${finding.severity}] ${finding.title}`,
+      `## ${index + 1}. [${finding.severity}] ${escapeMarkdown(finding.title)}`,
       '',
-      `- Id: \`${finding.id}\``,
-      `- Where: \`${finding.where}\``,
-      `- Found: ${finding.evidence}`,
-      `- Why it matters: ${finding.why}`,
-      `- Fix: ${finding.fix}`,
+      `- Id: ${codeSpan(finding.id)}`,
+      `- Where: ${codeSpan(finding.where)}`,
+      `- Found: ${escapeMarkdown(finding.evidence)}`,
+      `- Why it matters: ${escapeMarkdown(finding.why)}`,
+      `- Fix: ${escapeMarkdown(finding.fix)}`,
       '',
     );
     if (finding.snippet) out.push(fence(finding.snippet), '');
   }
-  for (const note of result.notes) out.push(`> ${note}`, '');
+  for (const note of result.notes) out.push(`> ${escapeMarkdown(note)}`, '');
   return out.join('\n').trimEnd();
 }
 

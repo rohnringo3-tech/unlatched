@@ -1,6 +1,6 @@
 // Command line entry: reads the arguments, runs the scan, prints the report, sets the exit code.
 
-import { readFileSync, writeFileSync } from 'node:fs';
+import { closeSync, constants, lstatSync, openSync, readFileSync, writeSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 
 import { FORMATS } from './report.js';
@@ -79,6 +79,26 @@ function positiveInteger(value, name) {
  * @param {{stdout?: NodeJS.WritableStream, stderr?: NodeJS.WritableStream, env?: object, fetchImpl?: typeof fetch}} [io]
  * @returns {Promise<number>} exit code
  */
+/**
+ * Writes a report file, but never through a link. In CI the scanned folder comes from the
+ * repository, and a planted link at the report path must not redirect the write elsewhere.
+ */
+function writeReport(file, text) {
+  let isLink = false;
+  try {
+    isLink = lstatSync(file).isSymbolicLink();
+  } catch {
+    // Not there yet: nothing to follow.
+  }
+  if (isLink) throw new ScanError(`Will not write ${file}: it is a link to another file.`);
+  const handle = openSync(file, constants.O_WRONLY | constants.O_CREAT | constants.O_TRUNC | (constants.O_NOFOLLOW ?? 0), 0o644);
+  try {
+    writeSync(handle, text);
+  } finally {
+    closeSync(handle);
+  }
+}
+
 export async function run(argv, io = {}) {
   const stdout = io.stdout ?? process.stdout;
   const stderr = io.stderr ?? process.stderr;
@@ -136,8 +156,9 @@ export async function run(argv, io = {}) {
     stdout.write(`${FORMATS[format](result, { color, version: VERSION })}\n`);
     for (const save of saves) {
       try {
-        writeFileSync(save.file, `${FORMATS[save.format](result, { color: false, version: VERSION })}\n`);
+        writeReport(save.file, `${FORMATS[save.format](result, { color: false, version: VERSION })}\n`);
       } catch (error) {
+        if (error instanceof ScanError) throw error;
         throw new ScanError(`Could not write ${save.file} (${error.code ?? error.message}).`);
       }
     }

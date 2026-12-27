@@ -11,4 +11,5 @@ First release.
 - GitHub Action (`action.yml`) and an agent skill (`skills/unlatched`).
 - Read-only by construction: one network function, GET and HEAD only.
 - Treats the scanned site as hostile: names are defanged, control characters stripped, every pattern bounded.
+- Safe in CI: reports cannot inject runner commands or Markdown, and report files are never written through a link.
 - Tested on Node 20, 22, 24 and 26.

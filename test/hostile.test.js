@@ -3,6 +3,9 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import { extractConfig } from '../src/config.js';
 import { discoverChunks, extractAssets } from '../src/crawl.js';
@@ -123,4 +126,69 @@ test('a very long secret-sounding name is cut before it reaches a report title',
   assert.equal(hit.ruleId, 'generic-secret');
   assert.ok(hit.name.length <= 70, hit.name);
   assert.match(hit.name, /\.\.\.\)$/);
+});
+
+test('a hostile folder name cannot break out of a Markdown report or a code span', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'unlatched-hostile-'));
+  const dir = join(root, 'a`b [click](x) #h');
+  mkdirSync(dir);
+  writeFileSync(join(dir, '.env'), 'API_TOKEN=abc\n');
+  try {
+    const result = await scan(root, { only: ['files'] });
+    const [finding] = result.findings;
+    assert.match(finding.id, /^stray-file:a`b \[click\]\(x\) #h\/\.env$/);
+    const markdown = formatMarkdown(result);
+    const idLine = markdown.split('\n').find((line) => line.startsWith('- Id: '));
+    assert.equal(idLine.match(/`/g).length, 2, 'only the two backticks that open and close the code span');
+    assert.ok(!/(?<!\\)\]\(/.test(markdown.replace(/`[^`\n]*`/g, '')), 'no live Markdown link outside a code span');
+    const ignored = await scan(root, { only: ['files'], ignore: [finding.id] });
+    assert.equal(ignored.findings.length, 0, 'the id shown in the report is the id --ignore accepts');
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('Markdown reports escape text that came from the scan', () => {
+  const result = {
+    target: 'https://x.test/`y`',
+    grade: 'F',
+    counts: { critical: 1, high: 0, medium: 0, low: 0 },
+    stats: { pages: 1, scripts: 0, bytes: 0, requests: 1, ms: 1 },
+    checks: ['secrets'],
+    notes: ['see [here](https://evil.test) <img src=x>'],
+    findings: [{ id: 'x', check: 'secrets', severity: 'critical', title: 'T ![a](b)', where: 'w', evidence: '<b>e</b> *e*', why: 'y', fix: 'f', snippet: 'a\n```\n# injected\n````' }],
+  };
+  const markdown = formatMarkdown(result);
+  assert.ok(!/(?<!\\)\]\(/.test(markdown), 'every closing bracket before a parenthesis is escaped');
+  assert.ok(!markdown.includes('<img') && !markdown.includes('<b>'));
+  assert.match(markdown, /^- Target: `https:\/\/x\.test\/'y'`$/m);
+  assert.match(markdown, /^## 1\. \[critical\] T \\!\\\[a\\\]\(b\)$/m);
+  assert.match(markdown, /^`{5}\na\n```\n# injected\n````\n`{5}$/m, 'the fence is longer than any backtick run inside the snippet');
+});
+
+test('text from a scan cannot form a CI workflow command', async () => {
+  assert.equal(stripControl('::error::x'), ': :error: :x');
+  assert.equal(stripControl(':::'), ': : :');
+  assert.ok(!safeName('::set-output name=x::y').includes('::'));
+  assert.equal(safeName('auth:users'), 'auth:users');
+});
+
+test('a file name with escape codes or a workflow command is defused in the finding id', async (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'unlatched-hostile-'));
+  try {
+    try {
+      mkdirSync(join(root, '\u001b[31m::error::x'));
+    } catch (error) {
+      return t.skip(`this file system does not allow such a name (${error.code})`);
+    }
+    writeFileSync(join(root, '\u001b[31m::error::x', '.env'), 'API_TOKEN=abc\n');
+    const result = await scan(root, { only: ['files'] });
+    for (const format of [formatText, formatJson, formatMarkdown, formatPrompt, formatSarif]) {
+      const output = format(result, { color: false });
+      assert.ok(!output.includes('\u001b'), `${format.name} lets an escape code through`);
+      assert.ok(!output.includes('::error::'), `${format.name} lets a workflow command through`);
+    }
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
 });

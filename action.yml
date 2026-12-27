@@ -38,4 +38,10 @@ runs:
       run: |
         set -- "$UNLATCHED_TARGET" --fail-on "$UNLATCHED_FAIL_ON" --save "sarif=$UNLATCHED_SARIF" --save "markdown=$GITHUB_STEP_SUMMARY"
         if [ -n "$UNLATCHED_IGNORE" ]; then set -- "$@" --ignore "$UNLATCHED_IGNORE"; fi
-        node "$GITHUB_ACTION_PATH/bin/unlatched.js" "$@"
+        # The report holds text from the scanned files. Tell the runner not to read any of it as a command.
+        token="unlatched-$(node -e "process.stdout.write(require('node:crypto').randomBytes(16).toString('hex'))")"
+        echo "::stop-commands::$token"
+        status=0
+        node "$GITHUB_ACTION_PATH/bin/unlatched.js" "$@" 2>&1 || status=$?
+        echo "::$token::"
+        exit "$status"

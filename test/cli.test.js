@@ -1,7 +1,7 @@
 import { after, before, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
@@ -159,8 +159,36 @@ test('the GitHub Action script scans, writes SARIF and a job summary, and fails 
   const result = spawnSync('bash', ['-c', script], { env, encoding: 'utf8' });
   assert.equal(result.status, 1, result.stderr);
   assert.match(readFileSync(env.GITHUB_STEP_SUMMARY, 'utf8'), /^# unlatched report: grade F/);
+  const lines = result.stdout.trim().split('\n');
+  const [, token] = /^::stop-commands::(unlatched-[a-f0-9]{32})$/.exec(lines[0]) ?? [];
+  assert.ok(token, 'runner commands are switched off before any report text is printed');
+  assert.equal(lines.at(-1), `::${token}::`, 'and switched back on only after the last line');
+  assert.ok(lines.slice(1, -1).every((line) => !line.trimStart().startsWith('::')));
   const sarifLog = JSON.parse(readFileSync(env.UNLATCHED_SARIF, 'utf8'));
   assert.deepEqual(sarifLog.runs[0].results.map((entry) => entry.ruleId).sort(), ['openai-key', 'stray-file']);
+});
+
+test('--save will not write through a link', async (t) => {
+  const real = join(folder, 'real-target.txt');
+  const link = join(folder, 'report-link.sarif');
+  writeFileSync(real, 'keep me');
+  try {
+    symlinkSync(real, link);
+  } catch {
+    // Windows without developer mode cannot link to a file. A folder junction needs no rights
+    // and is refused by the same rule.
+    try {
+      symlinkSync(folder, link, 'junction');
+    } catch (error) {
+      return t.skip(`cannot create a link here (${error.code})`);
+    }
+  }
+  const { code, err } = await cli(['https://clean.test', '--quiet', '--save', `sarif=${link}`], cleanSite());
+  assert.equal(code, 2);
+  assert.match(err, /Will not write .* it is a link to another file/);
+  assert.equal(readFileSync(real, 'utf8'), 'keep me');
+  await rm(link);
+  await rm(real);
 });
 
 test('--fail-on moves the line for exit code 1', async () => {

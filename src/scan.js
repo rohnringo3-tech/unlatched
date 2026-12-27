@@ -19,7 +19,7 @@ export const CHECKS = ['secrets', 'supabase', 'firebase', 'files', 'sourcemaps',
 /** Last line of defence: no control characters reach a terminal or a prompt. */
 function clean(finding) {
   const out = { ...finding };
-  for (const field of ['title', 'where', 'evidence', 'why', 'fix']) out[field] = stripControl(finding[field]);
+  for (const field of ['id', 'title', 'where', 'evidence', 'why', 'fix']) out[field] = stripControl(finding[field]);
   if (finding.snippet) out.snippet = stripControl(finding.snippet, true);
   return out;
 }
@@ -124,8 +124,10 @@ export async function scan(target, options = {}) {
   const patterns = options.ignore ?? [];
   const isIgnored = ({ id }) =>
     patterns.some((pattern) => (pattern.endsWith('*') ? id.startsWith(pattern.slice(0, -1)) : id === pattern));
-  const hidden = findings.filter(isIgnored);
-  const kept = findings.filter((finding) => !isIgnored(finding));
+  // Clean first, so --ignore matches the id exactly as a report shows it.
+  const cleaned = findings.map(clean);
+  const hidden = cleaned.filter(isIgnored);
+  const kept = cleaned.filter((finding) => !isIgnored(finding));
   if (hidden.length) {
     notes.push(`${plural(hidden.length, 'finding')} left out by --ignore: ${listNames(new Set(hidden.map((finding) => finding.id)), 8)}.`);
   }
@@ -140,7 +142,7 @@ export async function scan(target, options = {}) {
     checks: [...enabled],
     ...grade(counts),
     counts,
-    findings: kept.map(clean),
+    findings: kept,
     ignored: hidden.length,
     notes: notes.map((note) => stripControl(note)),
     stats: { ...stats, durationMs: Date.now() - started },
