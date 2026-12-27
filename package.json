@@ -1,0 +1,43 @@
+{
+  "name": "unlatched",
+  "version": "0.1.0",
+  "description": "Find what your AI-built app left unlatched: leaked API keys, open databases and exposed files. One command, read-only, zero dependencies.",
+  "type": "module",
+  "bin": {
+    "unlatched": "bin/unlatched.js"
+  },
+  "exports": {
+    ".": "./src/index.js"
+  },
+  "files": [
+    "bin",
+    "src",
+    "skills",
+    "README.md",
+    "LICENSE"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test",
+    "scan": "node bin/unlatched.js"
+  },
+  "keywords": [
+    "security",
+    "scanner",
+    "vibe-coding",
+    "supabase",
+    "firebase",
+    "secrets",
+    "api-keys",
+    "rls",
+    "lovable",
+    "bolt",
+    "cursor",
+    "claude-code",
+    "cli"
+  ],
+  "author": "Rohn Ringo",
+  "license": "MIT"
+}
