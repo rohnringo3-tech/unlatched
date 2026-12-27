@@ -149,7 +149,7 @@ test('extractConfig finds Firebase settings', () => {
 
 test('checkSecrets reports a repeated key once and counts the other files', async () => {
   const key = fakes['anthropic-key']();
-  const findings = await checkSecrets([
+  const { findings } = await checkSecrets([
     { url: 'a.js', text: `k="${key}"` },
     { url: 'b.js', text: `\n\nk="${key}"` },
   ]);
@@ -162,17 +162,34 @@ test('Google keys: Firebase config keys are skipped, others flagged, --verify de
   const key = fakes['google-api-key']();
   const firebaseConfig = [{ url: 'a.js', text: `{apiKey:"${key}",authDomain:"x.firebaseapp.com"}` }];
   const bare = [{ url: 'a.js', text: `const GEMINI="${key}"` }];
-  assert.equal((await checkSecrets(firebaseConfig)).length, 0);
-  assert.equal((await checkSecrets(bare))[0].severity, 'medium');
+  assert.equal((await checkSecrets(firebaseConfig)).findings.length, 0);
+  assert.equal((await checkSecrets(bare)).findings[0].severity, 'medium');
 
   const accepts = fakeFetch(() => ({ body: { models: [] } }));
-  const [live] = await checkSecrets(firebaseConfig, { verify: true, fetcher: createFetcher({ fetchImpl: accepts }) });
+  const { findings: [live] } = await checkSecrets(firebaseConfig, { verify: true, fetcher: createFetcher({ fetchImpl: accepts }) });
   assert.equal(live.severity, 'critical');
   assert.equal(accepts.calls[0].headers['x-goog-api-key'], key, 'key travels in a header, not the URL');
   assert.ok(!accepts.calls[0].url.includes(key));
 
-  const rejects = fakeFetch(() => ({ status: 403, body: {} }));
-  assert.equal((await checkSecrets(bare, { verify: true, fetcher: createFetcher({ fetchImpl: rejects }) })).length, 0);
+  // Verification only raises severity. A refusal or a failed test never hides the finding.
+  const refuses = createFetcher({ fetchImpl: fakeFetch(() => ({ status: 403, body: {} })) });
+  const refused = await checkSecrets(bare, { verify: true, fetcher: refuses });
+  assert.equal(refused.findings[0].severity, 'medium');
+  assert.deepEqual(refused.notes, []);
+  assert.equal((await checkSecrets(firebaseConfig, { verify: true, fetcher: refuses })).findings.length, 0);
+
+  for (const answer of [{ status: 429, body: {} }, { status: 503, body: {} }]) {
+    const flaky = await checkSecrets(bare, { verify: true, fetcher: createFetcher({ fetchImpl: fakeFetch(() => answer) }) });
+    assert.equal(flaky.findings[0].severity, 'medium');
+    assert.match(flaky.notes[0], new RegExp(`Could not test Google API key .+ \\(HTTP ${answer.status}\\)`));
+    assert.ok(!flaky.notes[0].includes(key));
+  }
+  const offline = async () => {
+    throw new TypeError('fetch failed');
+  };
+  const unreachable = await checkSecrets(bare, { verify: true, fetcher: createFetcher({ fetchImpl: offline }) });
+  assert.equal(unreachable.findings.length, 1);
+  assert.match(unreachable.notes[0], /fetch failed/);
 });
 
 test('checkSupabase: locked tables, empty tables and rejected keys give no finding', async () => {

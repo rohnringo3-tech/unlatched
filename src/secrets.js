@@ -36,7 +36,7 @@ export const RULES = [
     'database-url',
     'Database connection string with password',
     'critical',
-    /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?):\/\/[^\s:@\/"'`<>]{1,64}:[^\s@\/"'`<>]{3,128}@[A-Za-z0-9.\-]+(?::\d+)?/g,
+    /\b(?:postgres(?:ql)?|mysql|mariadb|mongodb(?:\+srv)?|rediss?|amqps?):\/\/[^\s:@\/"'`<>]{1,64}:[^\s\/"'`<>]{3,128}@[A-Za-z0-9.\-]+(?::\d+)?/g,
     WHY_DB,
     {
       skipPlaceholderCheck: true,
@@ -129,8 +129,10 @@ export const RULES = [
 ];
 
 // name: "value" pairs where the name says "secret" and the value looks random.
+// Every repeat is bounded and a match can only begin at the start of a name, so a hostile
+// file cannot make this pattern slow.
 const GENERIC_PATTERN =
-  /\b([A-Za-z0-9_$]*(?:secret|private[_-]?key|passw(?:or)?d|access[_-]?token|auth[_-]?token)[A-Za-z0-9_$]*)["']?\s*[:=]\s*["'`]([A-Za-z0-9_\-+\/=.]{20,200})["'`]/gi;
+  /(?<![A-Za-z0-9_$])([A-Za-z0-9_$]{0,64}(?:secret|private[_-]?key|passw(?:or)?d|access[_-]?token|auth[_-]?token)[A-Za-z0-9_$]{0,64})["']?\s{0,8}[:=]\s{0,8}["'`]([A-Za-z0-9_\-+\/=.]{20,200})["'`]/gi;
 const PUBLIC_BY_DESIGN = /^(?:eyJ|pk_|pk\.|phc_|sb_publishable_|AIza|G-|GTM-|UA-)/;
 
 function looksLikePlaceholder(value) {

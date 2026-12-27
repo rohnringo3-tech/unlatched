@@ -4,7 +4,7 @@
 // status code proves nothing. Each probe has a validator that looks at the content.
 
 import { detectSecrets } from '../secrets.js';
-import { listSome } from '../util.js';
+import { listNames, listSome } from '../util.js';
 
 const isHtml = (text) => /^\s*<(?:!doctype|html|head|body)/i.test(text);
 
@@ -28,7 +28,7 @@ const envProbe = (path) => ({
   fix: ENV_FIX,
   validate: (text) => {
     const names = envVariables(text);
-    return names.length ? `Contains ${names.length} settings: ${listSome(names, 8)}. Values hidden.` : null;
+    return names.length ? `Contains ${names.length} settings: ${listNames(names, 8)}. Values hidden.` : null;
   },
 });
 
@@ -67,7 +67,8 @@ export const PROBES = [
     title: 'The .git folder is public',
     why: 'Anyone can download your full source code and history, including secrets that were ever committed.',
     fix: 'Do not deploy the .git folder. Deploy only the build output, or block /.git in your host or server config. Then rotate any secret that was ever committed.',
-    validate: (text) => (/^(?:ref: refs\/|[a-f0-9]{40}\s*$)/.test(text) ? text.trim().slice(0, 60) : null),
+    // The whole file must be a plain ref or commit id. Its text goes into the report.
+    validate: (text) => (/^(?:ref: refs\/[A-Za-z0-9._\/-]{1,80}|[a-f0-9]{40})\s*$/.test(text) ? text.trim() : null),
   },
   {
     path: '/.git/config',

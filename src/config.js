@@ -7,13 +7,15 @@ import { decodeJwt, JWT_PATTERN } from './jwt.js';
 const SUPABASE_URL = /https:\/\/([a-z0-9]{20})\.supabase\.co\b/g;
 const SUPABASE_PUBLISHABLE = /\bsb_publishable_[A-Za-z0-9_-]{20,}/g;
 // x.from("table")  or  x.storage.from("bucket")
-const FROM_CALL = /([A-Za-z_$][\w$]*)?\.from\(\s*["'`]([A-Za-z_][A-Za-z0-9_]{0,62})["'`]\s*\)/g;
+// The owner name is bounded and can only begin at the start of a name, so long runs of
+// letters (embedded data, hostile files) cannot make this pattern slow.
+const FROM_CALL = /(?:(?<![\w$])([A-Za-z_$][\w$]{0,40}))?\.from\(\s{0,8}["'`]([A-Za-z_][A-Za-z0-9_]{0,62})["'`]\s{0,8}\)/g;
 const NOT_A_TABLE = new Set(['Array', 'Buffer', 'Uint8Array', 'Uint16Array', 'Uint32Array', 'Int8Array', 'Float32Array', 'Observable', 'Set', 'Map']);
 
 const FIREBASE_DATABASE = /https:\/\/[a-z0-9-]+\.(?:firebaseio\.com|[a-z0-9-]+\.firebasedatabase\.app)\b/g;
 const FIREBASE_PROJECT = /["']?projectId["']?\s*:\s*["']([a-z0-9][a-z0-9-]{4,38})["']/g;
 const FIRESTORE_COLLECTION =
-  /\bcollection\(\s*[\w$.]+\s*,\s*["'`]([A-Za-z0-9_-]{1,64})["'`]|\.collection\(\s*["'`]([A-Za-z0-9_-]{1,64})["'`]\s*\)/g;
+  /\bcollection\(\s{0,8}[\w$.]{1,80}\s{0,8},\s{0,8}["'`]([A-Za-z0-9_-]{1,64})["'`]|\.collection\(\s{0,8}["'`]([A-Za-z0-9_-]{1,64})["'`]\s{0,8}\)/g;
 
 /**
  * @param {Array<{text: string}>} corpus

@@ -27,20 +27,27 @@ export async function checkSecrets(corpus, { fetcher, verify = false } = {}) {
   }
 
   const findings = [];
+  const notes = [];
   for (const { hit, where, files, nearby } of byValue.values()) {
     let { severity, why } = hit;
     let title = `${hit.name} is in public code`;
 
     if (hit.ruleId === 'google-api-key') {
+      // Verification can only raise the severity. A failed or refused test never hides a finding.
+      let confirmed = false;
       if (verify && fetcher) {
         const response = await fetcher.get(GEMINI_MODELS, { headers: { 'x-goog-api-key': hit.value }, limit: 20_000 });
-        if (response.status !== 200) continue; // restricted or not a Gemini key: working as intended
-        severity = 'critical';
-        title = 'Google API key in public code works for Gemini from anywhere';
-        why = 'This key was accepted by the Gemini API from outside your site. Anyone can copy it and run AI requests on your bill.';
-      } else if (FIREBASE_CONTEXT.test(nearby)) {
-        continue; // a Firebase web config key, public by design
+        if (response.status === 200) {
+          confirmed = true;
+          severity = 'critical';
+          title = 'Google API key in public code works for Gemini from anywhere';
+          why = 'This key was accepted by the Gemini API from outside your site. Anyone can copy it and run AI requests on your bill.';
+        } else if (response.status === 0 || response.status === 429 || response.status >= 500) {
+          const reason = response.status ? `HTTP ${response.status}` : response.error;
+          notes.push(`Could not test Google API key ${hit.redacted} against Gemini (${reason}). Run --verify again later.`);
+        }
       }
+      if (!confirmed && FIREBASE_CONTEXT.test(nearby)) continue; // a Firebase web config key, public by design
     }
 
     const extra = files.size > 1 ? ` Also in ${plural(files.size - 1, 'other file')}.` : '';
@@ -55,5 +62,5 @@ export async function checkSecrets(corpus, { fetcher, verify = false } = {}) {
       fix: hit.fix,
     });
   }
-  return findings;
+  return { findings, notes };
 }

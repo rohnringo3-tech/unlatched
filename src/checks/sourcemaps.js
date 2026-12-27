@@ -1,7 +1,7 @@
 // Check: source maps left on the live site. They hand out the original source code,
 // and they often still contain comments and constants the minifier removed.
 
-import { listSome } from '../util.js';
+import { listNames } from '../util.js';
 
 const MAX_MAPS = 4;
 const DECLARED = /\/\/[#@]\s*sourceMappingURL=([^\s'"]+)\s*$/;
@@ -55,7 +55,7 @@ export async function checkSourceMaps(corpus, fetcher) {
       severity: 'low',
       title: 'Source maps are public',
       where: found[0].url,
-      evidence: `${found.length} map ${found.length === 1 ? 'file' : 'files'} found.${files.size ? ` Original files include: ${listSome(files, 5)}.` : ''}`,
+      evidence: `${found.length} map ${found.length === 1 ? 'file' : 'files'} found.${files.size ? ` Original files include: ${listNames(files, 5)}.` : ''}`,
       why: 'Anyone can read your original source code, comments included. That makes every other weakness easier to find.',
       fix: 'Turn off production source maps (Vite: build.sourcemap = false, Next.js: productionBrowserSourceMaps = false), or upload them to your error tracker and delete them before deploying.',
     },

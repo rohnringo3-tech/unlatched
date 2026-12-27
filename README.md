@@ -100,6 +100,7 @@ These are promises, and each one is covered by a test.
 - **It never shows your data.** For an open table it asks for one row, keeps the column names and throws the values away.
 - **It stays small.** A normal scan sends at most 160 requests, six at a time, with a size and time limit on each.
 - **It sends your public key only to your own backend.** The Supabase key found in your page is sent to that Supabase project and nowhere else.
+- **It does not trust the site it scans.** Table, column and file names that a site sends back are stripped of escape codes and of anything that could read as an instruction, before they reach your terminal or your AI tool.
 
 ## Fix it with your AI tool
 

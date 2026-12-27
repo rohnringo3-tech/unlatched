@@ -57,6 +57,30 @@ export function listSome(items, max = 6) {
   return `${list.slice(0, max).join(', ')} and ${list.length - max} more`;
 }
 
+/**
+ * Text from a scanned site is untrusted. It can carry terminal escape codes, so control
+ * characters are replaced before anything is printed.
+ */
+export function stripControl(text, keepNewlines = false) {
+  const pattern = keepNewlines ? /[\u0000-\u0009\u000b-\u001f\u007f-\u009f]/g : /[\u0000-\u001f\u007f-\u009f]/g;
+  return String(text).replace(pattern, ' ');
+}
+
+/**
+ * A table, column, file or cookie name reported by the scanned site. Reports are also read
+ * by AI coding tools, so a name must not be able to carry a sentence: anything outside a
+ * small identifier alphabet becomes "?", and long names are cut.
+ */
+export function safeName(value) {
+  const name = String(value).replace(/[^A-Za-z0-9_.\-\/@:]/g, '?');
+  return name.length > 64 ? `${name.slice(0, 61)}...` : name;
+}
+
+/** listSome for names that came from the scanned site. */
+export function listNames(items, max) {
+  return listSome([...items].map(safeName), max);
+}
+
 export function plural(count, word, many = `${word}s`) {
   return `${formatCount(count)} ${count === 1 ? word : many}`;
 }

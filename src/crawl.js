@@ -66,18 +66,18 @@ const pick = (match) => match?.[1] ?? match?.[2] ?? match?.[3];
 export function extractAssets(html, base) {
   const scripts = new Set();
   const links = new Set();
-  for (const [tag] of html.matchAll(/<script\b[^>]*>/gi)) {
+  for (const [tag] of html.matchAll(/<script\b[^<>]{0,2000}>/gi)) {
     const url = resolve(pick(tag.match(SRC)), base);
     if (url) scripts.add(url);
   }
-  for (const [tag] of html.matchAll(/<link\b[^>]*>/gi)) {
+  for (const [tag] of html.matchAll(/<link\b[^<>]{0,2000}>/gi)) {
     const isModule = /\brel\s*=\s*["']?modulepreload/i.test(tag);
     const isScriptPreload = /\brel\s*=\s*["']?preload/i.test(tag) && /\bas\s*=\s*["']?script/i.test(tag);
     if (!isModule && !isScriptPreload) continue;
     const url = resolve(pick(tag.match(HREF)), base);
     if (url) scripts.add(url);
   }
-  for (const [tag] of html.matchAll(/<a\b[^>]*>/gi)) {
+  for (const [tag] of html.matchAll(/<a\b[^<>]{0,2000}>/gi)) {
     const url = resolve(pick(tag.match(HREF)), base);
     if (url) links.add(url);
   }

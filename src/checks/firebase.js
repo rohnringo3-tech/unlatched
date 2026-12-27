@@ -1,7 +1,7 @@
 // Check: Firebase databases that answer without a login.
 // Only names (top-level keys, field names) are kept. Values are never stored or shown.
 
-import { listSome, safeJson } from '../util.js';
+import { listNames, safeJson } from '../util.js';
 import { SENSITIVE_COLUMN } from './supabase.js';
 
 const MAX_COLLECTIONS = 15;
@@ -20,7 +20,7 @@ async function checkRealtimeDatabase(database, fetcher) {
     severity: keys.length ? 'critical' : 'medium',
     title: 'Firebase Realtime Database is readable by anyone',
     where: database,
-    evidence: keys.length ? `Top-level keys: ${listSome(keys, 8)}.` : 'The database answered without a login. It is empty right now.',
+    evidence: keys.length ? `Top-level keys: ${listNames(keys, 8)}.` : 'The database answered without a login. It is empty right now.',
     why: 'No login is needed to download this database. Anything your app saves there is public.',
     fix: RULES_FIX,
     snippet: '{\n  "rules": {\n    "users": {\n      "$uid": { ".read": "auth.uid === $uid", ".write": "auth.uid === $uid" }\n    }\n  }\n}',
@@ -41,7 +41,7 @@ async function checkCollection(project, collection, fetcher) {
     severity: sensitive.length ? 'critical' : 'medium',
     title: `Firestore collection "${collection}" is readable ${sensitive.length ? 'by anyone' : 'without signing in'}`,
     where: `firestore: ${project}/${collection}`,
-    evidence: `Fields: ${listSome(fields, 8)}.${sensitive.length ? ` Personal or secret data: ${listSome(sensitive, 8)}.` : ''}`,
+    evidence: `Fields: ${listNames(fields, 8)}.${sensitive.length ? ` Personal or secret data: ${listNames(sensitive, 8)}.` : ''}`,
     why: sensitive.length
       ? 'No login is needed to download every document in this collection.'
       : 'Fine if this is public content. A leak if it is not.',

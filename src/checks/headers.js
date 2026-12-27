@@ -1,6 +1,6 @@
 // Check: the response headers of the main page. Cheap protections that are easy to forget.
 
-import { listSome } from '../util.js';
+import { listSome, safeName } from '../util.js';
 
 const SESSION_COOKIE = /sess|token|auth|jwt|sid|login/i;
 
@@ -74,7 +74,7 @@ export function checkHeaders(main) {
     const flags = [];
     if (!/;\s*httponly/i.test(cookie)) flags.push('HttpOnly');
     if (!/;\s*secure/i.test(cookie) && !isLocal) flags.push('Secure');
-    if (flags.length) weak.push(`${name} (no ${flags.join(', ')})`);
+    if (flags.length) weak.push(`${safeName(name)} (no ${flags.join(', ')})`);
   }
   if (weak.length) {
     findings.push({

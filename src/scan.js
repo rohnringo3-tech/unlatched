@@ -12,9 +12,17 @@ import { extractConfig } from './config.js';
 import { crawlRemote, loadLocal } from './crawl.js';
 import { createFetcher } from './fetcher.js';
 import { grade } from './grade.js';
-import { ScanError, severityRank } from './util.js';
+import { ScanError, severityRank, stripControl } from './util.js';
 
 export const CHECKS = ['secrets', 'supabase', 'firebase', 'files', 'sourcemaps', 'headers'];
+
+/** Last line of defence: no control characters reach a terminal or a prompt. */
+function clean(finding) {
+  const out = { ...finding };
+  for (const field of ['title', 'where', 'evidence', 'why', 'fix']) out[field] = stripControl(finding[field]);
+  if (finding.snippet) out.snippet = stripControl(finding.snippet, true);
+  return out;
+}
 
 /** Decides whether the target is a folder on disk or a website. */
 export function resolveTarget(target) {
@@ -58,7 +66,7 @@ export async function scan(target, options = {}) {
   if (resolved.mode === 'local') {
     progress('Reading files');
     const local = await loadLocal(resolved.path);
-    if (enabled.has('secrets')) findings.push(...(await checkSecrets(local.corpus)));
+    if (enabled.has('secrets')) findings.push(...(await checkSecrets(local.corpus)).findings);
     if (enabled.has('files')) findings.push(...checkLocalFiles(local));
     notes.push('Folder scan: database, exposed-file and header checks need the live address.');
     stats = { files: local.corpus.length, bytes: local.bytes, requests: 0 };
@@ -83,7 +91,9 @@ export async function scan(target, options = {}) {
     }
     if (enabled.has('secrets')) {
       progress('Searching the code for secret keys');
-      findings.push(...(await checkSecrets(crawl.corpus, { fetcher, verify: options.verify })));
+      const result = await checkSecrets(crawl.corpus, { fetcher, verify: options.verify });
+      findings.push(...result.findings);
+      notes.push(...result.notes);
     }
     const config = extractConfig(crawl.corpus);
     if (enabled.has('supabase') && config.supabase.projects.size) {
@@ -119,8 +129,8 @@ export async function scan(target, options = {}) {
     checks: [...enabled],
     ...grade(counts),
     counts,
-    findings,
-    notes,
+    findings: findings.map(clean),
+    notes: notes.map((note) => stripControl(note)),
     stats: { ...stats, durationMs: Date.now() - started },
   };
 }

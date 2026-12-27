@@ -8,7 +8,10 @@ export function redact(secret) {
   return `${head}...${value.slice(-4)} (${value.length} chars)`;
 }
 
-/** postgres://user:hunter2@host -> postgres://user:****@host */
+/**
+ * scheme://user:hunter2@host -> scheme://user:****@host
+ * A password may itself contain "@", so everything up to the last one is hidden.
+ */
 export function redactConnectionString(url) {
-  return String(url).replace(/^([a-z+]+:\/\/[^:\/@]+):[^@]+@/i, '$1:****@');
+  return String(url).replace(/^([a-z+]+:\/\/[^:\/@]+):.*@/i, '$1:****@');
 }
