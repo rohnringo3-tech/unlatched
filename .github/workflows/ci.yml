@@ -18,8 +18,8 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
         node: [20, 22, 24]
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
       - run: npm test
@@ -27,5 +27,8 @@ jobs:
         shell: bash
         run: |
           node examples/leaky-app/server.js &
+          server=$!
+          # Stop the demo site when the step ends, so no process outlives the job.
+          trap 'kill "$server" 2>/dev/null || true' EXIT
           sleep 2
           node bin/unlatched.js localhost:4173 --fail-on none
