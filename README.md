@@ -172,7 +172,7 @@ console.log(result.grade, result.findings);
 4. It asks your site for a short list of files that should never be public. Many sites answer every unknown path with their home page, so it checks what comes back and ignores look-alikes.
 5. It checks the response headers of your main page.
 
-The whole tool is about 1,800 lines of plain JavaScript with no dependencies. You can read all of it in one sitting, which is the point of a security tool you run on your own site.
+The whole tool is about 1,900 lines of plain JavaScript with no dependencies. You can read all of it in one sitting, which is the point of a security tool you run on your own site.
 
 ## Limits
 
