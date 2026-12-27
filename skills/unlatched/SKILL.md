@@ -19,8 +19,8 @@ Only scan sites the user owns or has permission to test. If the address is not c
 ## How to run it
 
 ```bash
-npx unlatched ./dist --json            # build folder, before deploying
-npx unlatched https://their-site.com --json   # live site
+npx github:rohnringo3-tech/unlatched ./dist --json            # build folder, before deploying
+npx github:rohnringo3-tech/unlatched https://their-site.com --json   # live site
 ```
 
 Use `--json` so you can read the findings as data. Add `--deep` for large sites. Add `--verify` to test whether a found Google API key works for Gemini.

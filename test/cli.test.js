@@ -249,7 +249,7 @@ test('usage mistakes exit with code 2 and a plain message', async () => {
 test('--help and --version', async () => {
   const help = await cli(['--help']);
   assert.equal(help.code, 0);
-  assert.match(help.out, /Usage\n {2}npx unlatched <website or folder>/);
+  assert.match(help.out, /Usage\n {2}npx github:rohnringo3-tech\/unlatched <website or folder>/);
   assert.equal((await cli(['-v'])).out.trim(), VERSION);
 });
 

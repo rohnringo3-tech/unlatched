@@ -15,13 +15,13 @@ Find what your AI-built app left unlatched: leaked keys, open databases, exposed
 Read-only. It sends GET and HEAD requests and nothing else.
 
 Usage
-  npx unlatched <website or folder> [options]
+  npx github:rohnringo3-tech/unlatched <website or folder> [options]
 
 Examples
-  npx unlatched https://myapp.com          scan a live site
-  npx unlatched ./dist                     scan a build folder before deploying
-  npx unlatched myapp.com --format prompt  get a fix prompt for your AI coding tool
-  npx unlatched myapp.com --json           machine-readable output
+  npx github:rohnringo3-tech/unlatched https://myapp.com          scan a live site
+  npx github:rohnringo3-tech/unlatched ./dist                     scan a build folder before deploying
+  npx github:rohnringo3-tech/unlatched myapp.com --format prompt  get a fix prompt for your AI coding tool
+  npx github:rohnringo3-tech/unlatched myapp.com --json           machine-readable output
 
 Options
   --format <text|json|markdown|prompt|sarif>

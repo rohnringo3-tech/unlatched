@@ -75,7 +75,7 @@ function spans(line) {
 
 const result = await scan(TARGET, { fetchImpl: simulatedSite() });
 const report = formatText(result, { color: true, version: '0.1.0' });
-const lines = [`\u001b[90m$\u001b[0m npx unlatched ${TARGET}`, '', ...report.split('\n')];
+const lines = [`\u001b[90m$\u001b[0m npx github:rohnringo3-tech/unlatched ${TARGET}`, '', ...report.split('\n')];
 
 const CHAR = 7.83;
 const LINE = 19;

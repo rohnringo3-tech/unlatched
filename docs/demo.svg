@@ -4,12 +4,12 @@
 <rect y="28" width="765" height="10" fill="#161b22"/>
 <circle cx="22" cy="19" r="5.5" fill="#30363d"/><circle cx="41" cy="19" r="5.5" fill="#30363d"/><circle cx="60" cy="19" r="5.5" fill="#30363d"/>
 <g font-family="ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace" font-size="13" fill="#e6edf3">
-<text x="22" y="64" xml:space="preserve"><tspan fill="#8b949e">$</tspan><tspan fill="#e6edf3"> npx unlatched https://your-app.com</tspan></text>
+<text x="22" y="64" xml:space="preserve"><tspan fill="#8b949e">$</tspan><tspan fill="#e6edf3"> npx github:rohnringo3-tech/unlatched https://your-app.com</tspan></text>
 <text x="22" y="83" xml:space="preserve"></text>
 <text x="22" y="102" xml:space="preserve"><tspan fill="#e6edf3" font-weight="700">unlatched</tspan><tspan fill="#e6edf3"> 0.1.0  </tspan><tspan fill="#8b949e">read-only scan</tspan></text>
 <text x="22" y="121" xml:space="preserve"></text>
 <text x="22" y="140" xml:space="preserve"><tspan fill="#8b949e">Target   </tspan><tspan fill="#e6edf3">https://your-app.com</tspan></text>
-<text x="22" y="159" xml:space="preserve"><tspan fill="#8b949e">Scanned  </tspan><tspan fill="#e6edf3">1 page, 1 script, 4.2 KB in 0.8s (68 requests)</tspan></text>
+<text x="22" y="159" xml:space="preserve"><tspan fill="#8b949e">Scanned  </tspan><tspan fill="#e6edf3">1 page, 1 script, 4.2 KB in 0.6s (68 requests)</tspan></text>
 <text x="22" y="178" xml:space="preserve"></text>
 <text x="22" y="197" xml:space="preserve"><tspan fill="#ff7b72" font-weight="700">CRITICAL</tspan><tspan fill="#e6edf3">  </tspan><tspan fill="#e6edf3" font-weight="700">OpenAI API key is in public code</tspan></text>
 <text x="22" y="216" xml:space="preserve"><tspan fill="#e6edf3">  </tspan><tspan fill="#8b949e">Id       </tspan><tspan fill="#8b949e">openai-key</tspan></text>

@@ -9,7 +9,7 @@ labels: bug
 **Command**
 
 ```
-npx unlatched ...
+npx github:rohnringo3-tech/unlatched ...
 ```
 
 **Output**
@@ -18,4 +18,4 @@ npx unlatched ...
 
 **Version**
 
-<!-- npx unlatched --version, node --version, operating system -->
+<!-- npx github:rohnringo3-tech/unlatched --version, node --version, operating system -->

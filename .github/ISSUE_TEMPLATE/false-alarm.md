@@ -11,7 +11,7 @@ labels: detection
 **Command**
 
 ```
-npx unlatched ...
+npx github:rohnringo3-tech/unlatched ...
 ```
 
 **Output**

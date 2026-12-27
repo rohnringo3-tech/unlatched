@@ -153,7 +153,7 @@ export function formatPrompt(result) {
     if (finding.snippet) out.push('   Starting point:', ...finding.snippet.split('\n').map((line) => `     ${line}`));
     out.push('');
   }
-  out.push(`After the fixes are deployed, I will run \`npx unlatched ${result.target}\` again to confirm.`);
+  out.push(`After the fixes are deployed, I will run \`npx github:rohnringo3-tech/unlatched ${result.target}\` again to confirm.`);
   return out.join('\n');
 }
 

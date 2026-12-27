@@ -10,7 +10,7 @@ One command. Read-only. Zero dependencies.
 npx github:rohnringo3-tech/unlatched https://your-app.com
 ```
 
-This runs the tool straight from this repository. The examples below use the short form `npx unlatched`, which works once the package is on npm.
+This runs the tool straight from this repository. It is not on npm yet, so do not run `npx unlatched`: until this project publishes there, that name could belong to anyone.
 
 ![Terminal output of unlatched finding an open Supabase table and a leaked OpenAI key](docs/demo.svg)
 
@@ -36,20 +36,20 @@ You need [Node.js](https://nodejs.org) 20 or newer. Nothing to install.
 
 ```bash
 # Scan your live site
-npx unlatched https://your-app.com
+npx github:rohnringo3-tech/unlatched https://your-app.com
 
 # Scan your build folder before you deploy
-npx unlatched ./dist
+npx github:rohnringo3-tech/unlatched ./dist
 
 # Get a prompt you can paste into Claude Code, Cursor, Lovable or Bolt to fix everything
-npx unlatched https://your-app.com --format prompt
+npx github:rohnringo3-tech/unlatched https://your-app.com --format prompt
 ```
 
 Want to see it catch something first? This repository includes a small, deliberately broken site with made-up keys:
 
 ```bash
 node examples/leaky-app/server.js
-npx unlatched localhost:4173
+npx github:rohnringo3-tech/unlatched localhost:4173
 ```
 
 ## What it checks
@@ -79,7 +79,7 @@ These are promises, and each one is covered by a test.
 ## Fix it with your AI tool
 
 ```bash
-npx unlatched https://your-app.com --format prompt
+npx github:rohnringo3-tech/unlatched https://your-app.com --format prompt
 ```
 
 This prints the findings as instructions for a coding agent: what is wrong, where, why, and how to fix it, most severe first. It includes rules the agent must follow, such as never printing a secret and showing you database policies before applying them.
@@ -110,7 +110,7 @@ jobs:
         with:
           node-version: 22
       - run: npm ci && npm run build
-      - run: npx unlatched ./dist --save sarif=unlatched.sarif --save markdown=$GITHUB_STEP_SUMMARY
+      - run: npx github:rohnringo3-tech/unlatched ./dist --save sarif=unlatched.sarif --save markdown=$GITHUB_STEP_SUMMARY
       - uses: github/codeql-action/upload-sarif@v4
         if: always()
         with:
@@ -130,7 +130,7 @@ This repository is also a GitHub Action that runs the same scan and writes the j
 Every finding has an Id. If you have looked at one and decided it is fine, for example a table that is meant to be public, leave it out by Id:
 
 ```bash
-npx unlatched https://your-app.com --ignore supabase-table-public,missing-security-headers
+npx github:rohnringo3-tech/unlatched https://your-app.com --ignore supabase-table-public,missing-security-headers
 ```
 
 Ignored findings are counted in a note at the end of the report, so they cannot disappear quietly. A trailing `*` matches a prefix, as in `exposed-file:*`.

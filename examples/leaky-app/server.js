@@ -1,7 +1,7 @@
 // A deliberately broken little site to try unlatched on.
 //
 //   node examples/leaky-app/server.js
-//   npx unlatched localhost:4173
+//   npx github:rohnringo3-tech/unlatched localhost:4173
 //
 // Every "secret" is random and made up when the server starts. Nothing here is a real key.
 
@@ -54,5 +54,5 @@ createServer((request, response) => {
   response.writeHead(200, headers).end(page[1]);
 }).listen(PORT, () => {
   console.log(`Leaky App is running at http://localhost:${PORT}`);
-  console.log(`Scan it from another terminal:  npx unlatched localhost:${PORT}`);
+  console.log(`Scan it from another terminal:  npx github:rohnringo3-tech/unlatched localhost:${PORT}`);
 });
